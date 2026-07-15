@@ -74,8 +74,14 @@ jobs:
           path: ${{ runner.temp }}/DreamDownloader.ipa
           if-no-files-found: error
 
-      - name: Attach IPA to release (tags only)
-        if: startsWith(github.ref, 'refs/tags/')
+      # Publish the IPA to a GitHub Release so there is a stable, public,
+      # login-free download link. Tag pushes get their own release; every other
+      # build refreshes the "latest" release.
+      - name: Publish to GitHub Release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Latest build' }}
+          body: "Unsigned Dream Downloader IPA. Sign it with your certificate, then install."
           files: ${{ runner.temp }}/DreamDownloader.ipa
