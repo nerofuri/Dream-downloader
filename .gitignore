@@ -1,0 +1,19 @@
+# Xcode / generated project
+DreamDownloader/DreamDownloader.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.xcarchive
+*.ipa
+
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# CocoaPods / Carthage (not used, but ignored for safety)
+Pods/
+Carthage/Build/

@@ -1,0 +1,149 @@
+import SwiftUI
+import UIKit
+
+/// The Downloads tab: a live list of every download with a queue summary and
+/// a manual "add URL" entry point.
+struct DownloadsListView: View {
+    @ObservedObject var manager = DownloadManager.shared
+    @State private var showingAdd = false
+
+    var body: some View {
+        NavigationView {
+            Group {
+                if manager.downloads.isEmpty {
+                    emptyState
+                } else {
+                    list
+                }
+            }
+            .navigationTitle("Downloads")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Menu {
+                        Button(role: .destructive) {
+                            manager.clearFinished()
+                        } label: {
+                            Label("Clear finished", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        showingAdd = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingAdd) {
+                AddDownloadView()
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private var list: some View {
+        List {
+            ForEach(manager.downloads) { item in
+                DownloadRowView(item: item, manager: manager)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) {
+                            manager.remove(item)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        if item.status == .downloading || item.status == .paused || item.status == .queued {
+                            Button {
+                                manager.cancel(item)
+                            } label: {
+                                Label("Cancel", systemImage: "xmark")
+                            }
+                            .tint(.orange)
+                        }
+                    }
+            }
+        }
+        .listStyle(.plain)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "arrow.down.circle.dotted")
+                .font(.system(size: 56))
+                .foregroundColor(.secondary)
+            Text("No downloads yet")
+                .font(.headline)
+            Text("Add a link with ＋, or browse the web and downloads will start automatically.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+        }
+    }
+}
+
+/// Sheet for pasting a URL to download manually.
+struct AddDownloadView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var urlText = ""
+    @State private var fileName = ""
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section("Link") {
+                    TextField("https://example.com/file.zip", text: $urlText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                }
+                Section("File name (optional)") {
+                    TextField("Leave blank to auto-detect", text: $fileName)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                Section {
+                    Button {
+                        paste()
+                    } label: {
+                        Label("Paste from clipboard", systemImage: "doc.on.clipboard")
+                    }
+                }
+            }
+            .navigationTitle("Add Download")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Download") { start() }
+                        .disabled(URL(string: urlText.trimmingCharacters(in: .whitespaces)) == nil)
+                }
+            }
+            .onAppear(perform: prefillFromClipboard)
+        }
+    }
+
+    private func prefillFromClipboard() {
+        if urlText.isEmpty,
+           let s = UIPasteboard.general.string,
+           s.hasPrefix("http") {
+            urlText = s
+        }
+    }
+
+    private func paste() {
+        if let s = UIPasteboard.general.string { urlText = s }
+    }
+
+    private func start() {
+        let trimmed = urlText.trimmingCharacters(in: .whitespaces)
+        guard let url = URL(string: trimmed) else { return }
+        let name = fileName.trimmingCharacters(in: .whitespaces)
+        DownloadManager.shared.add(url: url, suggestedName: name.isEmpty ? nil : name)
+        dismiss()
+    }
+}
