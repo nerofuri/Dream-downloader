@@ -225,6 +225,23 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable,
         }
     }
 
+    /// Keep every web link inside the in-app browser. Only non-web schemes
+    /// (mailto:, tel:, maps:, custom app links) are handed to the system, so a
+    /// tapped http/https link never opens an external browser like Chrome.
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url else { decisionHandler(.allow); return }
+        let scheme = (url.scheme ?? "").lowercased()
+        switch scheme {
+        case "http", "https", "about", "file", "data", "blob", "":
+            decisionHandler(.allow)
+        default:
+            decisionHandler(.cancel)
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+    }
+
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationResponse: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
@@ -260,6 +277,37 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable,
             tabs?.newTab(isPrivate: isPrivate, load: url, activate: true)
         }
         return nil
+    }
+
+    /// Long-press a link to get Chrome-style options, including opening it in a
+    /// new tab or a background tab.
+    func webView(_ webView: WKWebView,
+                 contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo,
+                 completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+        guard let url = elementInfo.linkURL else { completionHandler(nil); return }
+        let config = UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            let openHere = UIAction(title: "Open", image: UIImage(systemName: "arrow.up.forward.app")) { _ in
+                webView.load(URLRequest(url: url))
+            }
+            let openNewTab = UIAction(title: "Open in New Tab", image: UIImage(systemName: "plus.square.on.square")) { _ in
+                self?.tabs?.newTab(isPrivate: self?.isPrivate ?? false, load: url, activate: true)
+            }
+            let openBackground = UIAction(title: "Open in Background", image: UIImage(systemName: "square.on.square.dashed")) { _ in
+                self?.tabs?.newTab(isPrivate: self?.isPrivate ?? false, load: url, activate: false)
+            }
+            let copy = UIAction(title: "Copy Link", image: UIImage(systemName: "doc.on.doc")) { _ in
+                UIPasteboard.general.string = url.absoluteString
+            }
+            let download = UIAction(title: "Download Linked File", image: UIImage(systemName: "arrow.down.circle")) { _ in
+                DownloadManager.shared.add(url: url)
+            }
+            let share = UIAction(title: "Share…", image: UIImage(systemName: "square.and.arrow.up")) { _ in
+                let av = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+                UIApplication.shared.topViewController?.present(av, animated: true)
+            }
+            return UIMenu(title: url.absoluteString, children: [openHere, openNewTab, openBackground, copy, download, share])
+        }
+        completionHandler(config)
     }
 
     // MARK: WKScriptMessageHandler
