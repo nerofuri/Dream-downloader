@@ -167,7 +167,16 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable,
     private func observe() {
         observations = [
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] wv, _ in
-                DispatchQueue.main.async { self?.progress = wv.estimatedProgress }
+                let p = wv.estimatedProgress
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    // Throttle: frequent progress updates re-render the toolbar
+                    // and can swallow taps on the menu button. Only publish
+                    // meaningful jumps.
+                    if p >= 1.0 || p == 0 || abs(p - self.progress) >= 0.04 {
+                        self.progress = p
+                    }
+                }
             },
             webView.observe(\.isLoading, options: [.new]) { [weak self] wv, _ in
                 DispatchQueue.main.async { self?.isLoading = wv.isLoading }

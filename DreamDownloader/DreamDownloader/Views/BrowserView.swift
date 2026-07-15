@@ -35,6 +35,7 @@ struct BrowserView: View {
                     onMedia: { showMedia = true },
                     onShare: { showShare = true },
                     onTabs: { tab.takeSnapshot(); showTabs = true },
+                    onNewTab: { tabs.newTab(isPrivate: isPrivate, load: url(settings.homePage), activate: true) },
                     onSavePassword: { cred in
                         PasswordStore.shared.save(domain: cred.host, username: cred.username, password: cred.password)
                         showToast("Password saved")
@@ -164,6 +165,7 @@ private struct TabScreen<MenuContent: View>: View {
     let onMedia: () -> Void
     let onShare: () -> Void
     let onTabs: () -> Void
+    let onNewTab: () -> Void
     let onSavePassword: (PendingCredential) -> Void
     @ViewBuilder let menu: () -> MenuContent
 
@@ -173,6 +175,7 @@ private struct TabScreen<MenuContent: View>: View {
                     editing: $editing, addressText: $addressText,
                     onSubmit: onSubmit,
                     onReloadStop: { tab.isLoading ? tab.stop() : tab.reload() })
+            TabStrip(tabs: tabs, onNew: onNewTab)
             ProgressBar(tab: tab)
             WebViewHost(tab: tab).id(tab.id)
             BottomToolbar(tab: tab, tabs: tabs, isPrivate: isPrivate,
@@ -285,38 +288,130 @@ private struct BottomToolbar<MenuContent: View>: View {
     @ViewBuilder let menu: () -> MenuContent
 
     var body: some View {
-        HStack {
+        HStack(spacing: 0) {
             toolbarButton("chevron.backward", enabled: tab.canGoBack) { tab.goBack() }
-            Spacer()
+            Spacer(minLength: 0)
             toolbarButton("chevron.forward", enabled: tab.canGoForward) { tab.goForward() }
-            Spacer()
+            Spacer(minLength: 0)
             if tab.detectedMedia.isEmpty {
                 toolbarButton("square.and.arrow.up", enabled: true, action: onShare)
             } else {
                 Button(action: onMedia) {
                     Image(systemName: "arrow.down.circle.fill")
+                        .font(.title3)
                         .overlay(alignment: .topTrailing) {
                             Text("\(tab.detectedMedia.count)")
                                 .font(.system(size: 10, weight: .bold)).foregroundColor(.white)
                                 .padding(4).background(Circle().fill(Color.red)).offset(x: 8, y: -8)
                         }
+                        .frame(width: 46, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.title3)
             }
-            Spacer()
-            Button(action: onTabs) { TabCountIcon(count: tabs.count) }
-            Spacer()
-            Menu { menu() } label: { Image(systemName: "ellipsis").font(.title3) }
+            Spacer(minLength: 0)
+            Button(action: onTabs) {
+                TabCountIcon(count: tabs.count)
+                    .frame(width: 46, height: 44)
+                    .contentShape(Rectangle())
+            }
+            Spacer(minLength: 0)
+            // Larger hit area makes the overflow menu reliable to tap.
+            Menu { menu() } label: {
+                Image(systemName: "ellipsis")
+                    .font(.title3)
+                    .frame(width: 46, height: 44)
+                    .contentShape(Rectangle())
+            }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
         .background(isPrivate ? Color(.systemGray5) : Color(.secondarySystemBackground))
     }
 
     private func toolbarButton(_ name: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: name).font(.title3) }
-            .disabled(!enabled)
-            .foregroundColor(enabled ? .accentColor : .secondary)
+        Button(action: action) {
+            Image(systemName: name)
+                .font(.title3)
+                .frame(width: 46, height: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(!enabled)
+        .foregroundColor(enabled ? .accentColor : .secondary)
+    }
+}
+
+// MARK: - Tab strip (multiple tabs visible in one screen)
+
+private struct TabStrip: View {
+    @ObservedObject var tabs: BrowserTabsModel
+    let onNew: () -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(tabs.tabs) { tab in
+                    TabChip(tab: tab,
+                            isActive: tab.id == tabs.activeID,
+                            onSelect: { if tab.id != tabs.activeID { tabs.switchTo(tab.id) } },
+                            onClose: { tabs.closeTab(tab) })
+                }
+                Button(action: onNew) {
+                    Image(systemName: "plus")
+                        .font(.body.weight(.medium))
+                        .frame(width: 36, height: 30)
+                        .background(Capsule().fill(Color(.secondarySystemBackground)))
+                        .contentShape(Capsule())
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 5)
+        }
+    }
+}
+
+private struct TabChip: View {
+    @ObservedObject var tab: BrowserTab
+    let isActive: Bool
+    let onSelect: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: tab.isPrivate ? "eyeglasses" : "globe")
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+            Text(chipTitle)
+                .font(.caption)
+                .lineLimit(1)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.secondary)
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .frame(maxWidth: 160)
+        .background(
+            Capsule().fill(isActive ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground))
+        )
+        .overlay(
+            Capsule().strokeBorder(isActive ? Color.accentColor : Color.clear, lineWidth: 1.5)
+        )
+        .contentShape(Capsule())
+        .onTapGesture(perform: onSelect)
+    }
+
+    private var chipTitle: String {
+        if !tab.title.isEmpty && tab.title != "New Tab" { return tab.title }
+        if let host = URL(string: tab.urlString)?.host {
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+        return "New Tab"
     }
 }
 
