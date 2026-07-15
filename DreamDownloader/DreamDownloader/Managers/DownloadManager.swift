@@ -245,16 +245,18 @@ final class DownloadManager: NSObject, ObservableObject {
             guard let http = response as? HTTPURLResponse else {
                 completion(nil, false); return
             }
-            // 206 => ranges honoured; Content-Range carries the full length.
+            // A 206 to our test range is the only reliable proof the server
+            // honours ranges. Content-Range carries the full length.
             if http.statusCode == 206,
                let range = http.value(forHTTPHeaderField: "Content-Range"),
                let total = range.split(separator: "/").last.flatMap({ Int64($0) }) {
                 completion(total, true)
                 return
             }
-            let acceptsRanges = (http.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased() == "bytes")
+            // Anything else (typically 200 with the whole body) means the server
+            // ignored our range — download on a single connection, like Chrome.
             let len = http.expectedContentLength
-            completion(len > 0 ? len : nil, acceptsRanges)
+            completion(len > 0 ? len : nil, false)
         }
         task.resume()
     }
@@ -295,6 +297,23 @@ final class DownloadManager: NSObject, ObservableObject {
 
     private func segmentKey(_ itemID: UUID, _ index: Int) -> String {
         "\(itemID.uuidString)#\(index)"
+    }
+
+    /// Restarts a download as a single, non-ranged connection. Used when a
+    /// server ignores range requests — recovers automatically instead of
+    /// failing, so the file still downloads (the way a normal browser would).
+    private func fallbackToSingleConnection(_ item: DownloadItem) {
+        FileStore.clearTemp(for: item.id)
+        item.supportsRange = false
+        item.downloadedBytes = 0
+        item.speed = 0
+        item.segments = [DownloadSegment(index: 0,
+                                         start: 0,
+                                         end: item.totalBytes > 0 ? item.totalBytes - 1 : -1)]
+        speedSampleBytes[item.id] = 0
+        speedSampleTime[item.id] = Date()
+        persistSoon()
+        launchSegments(for: item)
     }
 
     /// Cancels and forgets every in-flight task for an item. Used on failure so
@@ -388,7 +407,8 @@ extension DownloadManager: URLSessionDownloadDelegate {
             }
             // Guard against servers that advertise range support but ignore
             // the Range header (returning 200 + the whole body). Concatenating
-            // such responses would corrupt the file, so fail loudly instead.
+            // such responses would corrupt the file, so transparently restart
+            // the whole download on a single connection — just like Chrome.
             if item.segments.count > 1,
                let http = downloadTask.response as? HTTPURLResponse,
                http.statusCode != 206 {
@@ -396,11 +416,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
                 self.taskLookup[downloadTask.taskIdentifier] = nil
                 try? FileManager.default.removeItem(at: stableTemp)
                 self.teardownTasks(for: item)
-                item.status = .failed
-                item.speed = 0
-                item.errorMessage = "Server ignored range requests. Set connections per file to 1 in Settings and retry."
-                self.persistSoon()
-                self.startIfPossible()
+                self.fallbackToSingleConnection(item)
                 return
             }
 
