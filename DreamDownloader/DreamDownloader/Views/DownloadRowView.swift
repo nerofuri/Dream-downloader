@@ -32,30 +32,59 @@ struct DownloadRowView: View {
                                active: item.status == .downloading)
                         .frame(height: 6)
                 } else {
-                    ProgressView(value: item.progress)
-                        .progressViewStyle(.linear)
-                        .tint(.accentColor)
+                    GradientProgressBar(value: item.progress)
                 }
-                if item.segments.count > 1 {
-                    Text("\(item.segments.count) connections")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                HStack {
+                    if item.segments.count > 1 {
+                        Label("\(item.segments.count) connections", systemImage: "bolt.horizontal.fill")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    if item.totalBytes > 0 {
+                        Text("\(Int(item.progress * 100))%")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Theme.gradientH)
+                    }
                 }
             }
         }
-        .padding(.vertical, 6)
     }
 
     // MARK: Subviews
 
     private var iconBadge: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(iconColor.opacity(0.15))
-                .frame(width: 40, height: 40)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(badgeStyle)
+                .frame(width: 42, height: 42)
+                .shadow(color: usesGradient ? Theme.brandStart.opacity(0.35) : .clear, radius: 5, y: 2)
             Image(systemName: iconName)
-                .font(.system(size: 18, weight: .medium))
-                .foregroundColor(iconColor)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(badgeIconColor)
+        }
+    }
+
+    private var usesGradient: Bool {
+        switch item.status {
+        case .completed, .downloading, .paused, .queued: return true
+        case .failed, .canceled: return false
+        }
+    }
+
+    private var badgeStyle: AnyShapeStyle {
+        switch item.status {
+        case .completed, .downloading, .paused, .queued: return AnyShapeStyle(Theme.gradient)
+        case .failed: return AnyShapeStyle(Color.orange.opacity(0.18))
+        case .canceled: return AnyShapeStyle(Color.secondary.opacity(0.18))
+        }
+    }
+
+    private var badgeIconColor: Color {
+        switch item.status {
+        case .completed, .downloading, .paused, .queued: return .white
+        case .failed: return .orange
+        case .canceled: return .secondary
         }
     }
 
@@ -121,15 +150,6 @@ struct DownloadRowView: View {
         }
     }
 
-    private var iconColor: Color {
-        switch item.status {
-        case .completed: return .green
-        case .failed: return .orange
-        case .canceled: return .secondary
-        default: return .accentColor
-        }
-    }
-
     private func fileIcon(for name: String) -> String {
         let ext = (name as NSString).pathExtension.lowercased()
         switch ext {
@@ -169,8 +189,8 @@ struct SegmentBar: View {
                         return min(1, Double(seg.downloaded) / Double(len))
                     }()
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.accentColor.opacity(0.18))
-                        Capsule().fill(Color.accentColor)
+                        Capsule().fill(Color.primary.opacity(0.08))
+                        Capsule().fill(Theme.gradientH)
                             .frame(width: max(0, (geo.size.width * weight - 1.5) * frac))
                     }
                     .frame(width: max(2, geo.size.width * weight - 1.5))

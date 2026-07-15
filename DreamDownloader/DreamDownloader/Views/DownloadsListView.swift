@@ -53,6 +53,10 @@ struct DownloadsListView: View {
             ForEach(manager.downloads) { item in
                 DownloadRowView(item: item, manager: manager,
                                 onPlay: { playerURL = IdentifiedURL(url: $0) })
+                    .cardBackground()
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             manager.remove(item)
@@ -74,17 +78,34 @@ struct DownloadsListView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "arrow.down.circle.dotted")
-                .font(.system(size: 56))
-                .foregroundColor(.secondary)
+        VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(Theme.gradient)
+                    .frame(width: 96, height: 96)
+                    .shadow(color: Theme.brandStart.opacity(0.4), radius: 16, y: 8)
+                Image(systemName: "arrow.down.to.line")
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundColor(.white)
+            }
             Text("No downloads yet")
-                .font(.headline)
-            Text("Add a link with ＋, or browse the web and downloads will start automatically.")
+                .font(.title3.bold())
+            Text("Tap ＋ to add a link, or browse the web and downloads start automatically.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 44)
+            Button {
+                showingAdd = true
+            } label: {
+                Label("Add Download", systemImage: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 22).padding(.vertical, 12)
+                    .background(Capsule().fill(Theme.gradient))
+                    .foregroundColor(.white)
+                    .shadow(color: Theme.brandStart.opacity(0.35), radius: 8, y: 4)
+            }
+            .padding(.top, 4)
         }
     }
 }

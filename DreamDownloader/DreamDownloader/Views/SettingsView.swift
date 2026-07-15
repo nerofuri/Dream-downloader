@@ -10,35 +10,51 @@ struct SettingsView: View {
                 // MARK: Downloads
                 Section {
                     Stepper(value: $settings.maxConcurrentDownloads, in: 1...8) {
-                        infoRow("Simultaneous files", "\(settings.maxConcurrentDownloads)")
+                        row("Simultaneous files", "square.stack.3d.up.fill",
+                            gradient: Theme.gradient, value: "\(settings.maxConcurrentDownloads)")
                     }
                     Stepper(value: $settings.connectionsPerFile, in: 1...32) {
-                        infoRow("Connections per file", "\(settings.connectionsPerFile)")
+                        row("Connections per file", "bolt.horizontal.fill",
+                            color: Color(hex: 0x3B82F6), value: "\(settings.connectionsPerFile)")
                     }
                     Stepper(value: $settings.segmentThresholdMB, in: 1...100) {
-                        infoRow("Split files above", "\(settings.segmentThresholdMB) MB")
+                        row("Split files above", "scissors",
+                            color: Color(hex: 0x14B8A6), value: "\(settings.segmentThresholdMB) MB")
                     }
                 } header: {
                     Text("Downloads")
                 } footer: {
-                    Text("Speed comes from parallelism: each file is split into several byte ranges fetched at once over separate connections — exactly how Internet Download Manager works. More connections help most when a server limits the speed of a single connection. Servers without range support fall back to one connection automatically.")
+                    Text("Speed comes from parallelism: each file is split into several byte ranges fetched at once over separate connections — exactly how Internet Download Manager works. Servers without range support fall back to one connection automatically.")
                 }
 
                 // MARK: Browser
                 Section {
-                    Picker("Search engine", selection: $settings.searchEngineRaw) {
-                        ForEach(SearchEngine.allCases) { engine in
-                            Text(engine.title).tag(engine.rawValue)
+                    HStack {
+                        IconTile(system: "magnifyingglass", color: Color(hex: 0xEF4444))
+                        Picker("Search engine", selection: $settings.searchEngineRaw) {
+                            ForEach(SearchEngine.allCases) { Text($0.title).tag($0.rawValue) }
                         }
+                        .pickerStyle(.menu)
                     }
-                    TextField("Home page", text: $settings.homePage)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                    Toggle("Ad blocker", isOn: $settings.adBlockEnabled)
-                    Toggle("Block pop-ups", isOn: $settings.blockPopups)
-                    Toggle("JavaScript", isOn: $settings.javaScriptEnabled)
-                    Toggle("Request desktop sites", isOn: $settings.desktopMode)
+                    HStack {
+                        IconTile(system: "house.fill", color: Color(hex: 0x6366F1))
+                        TextField("Home page", text: $settings.homePage)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                    }
+                    Toggle(isOn: $settings.adBlockEnabled) {
+                        row("Ad blocker", "shield.lefthalf.filled", color: Color(hex: 0x22C55E))
+                    }
+                    Toggle(isOn: $settings.blockPopups) {
+                        row("Block pop-ups", "hand.raised.fill", color: Color(hex: 0xF97316))
+                    }
+                    Toggle(isOn: $settings.javaScriptEnabled) {
+                        row("JavaScript", "curlybraces", color: Color(hex: 0xEAB308))
+                    }
+                    Toggle(isOn: $settings.desktopMode) {
+                        row("Request desktop sites", "desktopcomputer", color: Color(hex: 0x64748B))
+                    }
                 } header: {
                     Text("Browser")
                 } footer: {
@@ -47,10 +63,14 @@ struct SettingsView: View {
 
                 // MARK: Privacy
                 Section {
-                    Toggle("Offer to save passwords", isOn: $settings.savePasswordsEnabled)
-                    Button { showPasswords = true } label: {
+                    Toggle(isOn: $settings.savePasswordsEnabled) {
+                        row("Offer to save passwords", "key.fill", color: Color(hex: 0x3B82F6))
+                    }
+                    Button {
+                        showPasswords = true
+                    } label: {
                         HStack {
-                            Label("Saved passwords", systemImage: "key")
+                            row("Saved passwords", "lock.rectangle.stack.fill", gradient: Theme.gradient)
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote).foregroundColor(.secondary)
                         }
@@ -64,15 +84,25 @@ struct SettingsView: View {
 
                 // MARK: Files
                 Section {
-                    infoRow("Saved to", "On My iPhone › Dream Downloader")
+                    HStack {
+                        IconTile(system: "folder.fill", color: Color(hex: 0x0EA5E9))
+                        Text("Saved to")
+                        Spacer()
+                        Text("Files › Dream Downloader").foregroundColor(.secondary).font(.footnote)
+                    }
                 } header: {
                     Text("Files")
                 } footer: {
-                    Text("Finished downloads appear in the Files app under this app's folder, and video files can be played in the built-in VLC-powered player.")
+                    Text("Finished downloads appear in the Files app under this app's folder, and video files play in the built-in VLC-powered player.")
                 }
 
                 Section {
-                    infoRow("Version", appVersion)
+                    HStack {
+                        IconTile(system: "info.circle.fill", color: Color(hex: 0x64748B))
+                        Text("Version")
+                        Spacer()
+                        Text(appVersion).foregroundColor(.secondary)
+                    }
                 } footer: {
                     Text("Dream Downloader — a multi-connection download manager with a built-in browser and video player.")
                 }
@@ -83,11 +113,17 @@ struct SettingsView: View {
         .navigationViewStyle(.stack)
     }
 
-    private func infoRow(_ title: String, _ value: String) -> some View {
-        HStack {
+    private func row(_ title: String, _ icon: String,
+                     gradient: LinearGradient? = nil,
+                     color: Color = Theme.brandStart,
+                     value: String? = nil) -> some View {
+        HStack(spacing: 12) {
+            IconTile(system: icon, color: color, gradient: gradient)
             Text(title)
-            Spacer()
-            Text(value).foregroundColor(.secondary)
+            if let value {
+                Spacer()
+                Text(value).foregroundColor(.secondary)
+            }
         }
     }
 

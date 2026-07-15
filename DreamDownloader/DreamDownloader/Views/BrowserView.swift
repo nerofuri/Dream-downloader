@@ -397,10 +397,11 @@ private struct TabChip: View {
         .padding(.vertical, 6)
         .frame(maxWidth: 160)
         .background(
-            Capsule().fill(isActive ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground))
+            Capsule().fill(Theme.gradientH).opacity(isActive ? 0.18 : 0)
+                .background(Capsule().fill(Color(.secondarySystemBackground)))
         )
         .overlay(
-            Capsule().strokeBorder(isActive ? Color.accentColor : Color.clear, lineWidth: 1.5)
+            Capsule().strokeBorder(isActive ? Theme.gradientH : LinearGradient(colors: [.clear, .clear], startPoint: .leading, endPoint: .trailing), lineWidth: 1.5)
         )
         .contentShape(Capsule())
         .onTapGesture(perform: onSelect)
