@@ -1,21 +1,20 @@
 import SwiftUI
 import UIKit
 
-/// A single row in the downloads list, showing progress, speed, ETA and
-/// contextual actions.
+/// A single row in the downloads list, showing progress, speed, ETA, a live
+/// multi-connection bar, and contextual actions.
 struct DownloadRowView: View {
     @ObservedObject var item: DownloadItem
     let manager: DownloadManager
+    var onPlay: ((URL) -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Image(systemName: iconName)
-                    .foregroundColor(iconColor)
-                    .frame(width: 22)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                iconBadge
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.fileName)
-                        .font(.subheadline.weight(.medium))
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(subtitle)
@@ -28,8 +27,15 @@ struct DownloadRowView: View {
             }
 
             if item.status == .downloading || item.status == .paused {
-                ProgressView(value: item.progress)
-                    .progressViewStyle(.linear)
+                if item.segments.count > 1, item.totalBytes > 0 {
+                    SegmentBar(segments: item.segments, total: item.totalBytes,
+                               active: item.status == .downloading)
+                        .frame(height: 6)
+                } else {
+                    ProgressView(value: item.progress)
+                        .progressViewStyle(.linear)
+                        .tint(.accentColor)
+                }
                 if item.segments.count > 1 {
                     Text("\(item.segments.count) connections")
                         .font(.caption2)
@@ -37,10 +43,21 @@ struct DownloadRowView: View {
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 
     // MARK: Subviews
+
+    private var iconBadge: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(iconColor.opacity(0.15))
+                .frame(width: 40, height: 40)
+            Image(systemName: iconName)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundColor(iconColor)
+        }
+    }
 
     @ViewBuilder private var actionButtons: some View {
         switch item.status {
@@ -51,21 +68,29 @@ struct DownloadRowView: View {
         case .queued:
             ProgressView()
         case .completed:
-            iconButton("square.and.arrow.up") { share() }
+            HStack(spacing: 14) {
+                if isVideo, let onPlay {
+                    iconButton("play.rectangle.fill") { onPlay(manager.fileURL(for: item)) }
+                }
+                iconButton("square.and.arrow.up") { share() }
+            }
         case .canceled:
             iconButton("arrow.clockwise.circle") { manager.retry(item) }
         }
     }
 
     private func iconButton(_ name: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: name).font(.title2)
-        }
-        .buttonStyle(.plain)
-        .foregroundColor(.accentColor)
+        Button(action: action) { Image(systemName: name).font(.title2) }
+            .buttonStyle(.plain)
+            .foregroundColor(.accentColor)
     }
 
-    // MARK: Derived display values
+    // MARK: Derived values
+
+    private var isVideo: Bool {
+        let ext = (item.fileName as NSString).pathExtension.lowercased()
+        return ["mp4", "mov", "m4v", "mkv", "avi", "flv", "wmv", "webm", "mp3", "m4a", "wav", "flac"].contains(ext)
+    }
 
     private var subtitle: String {
         switch item.status {
@@ -89,7 +114,7 @@ struct DownloadRowView: View {
 
     private var iconName: String {
         switch item.status {
-        case .completed: return "checkmark.circle.fill"
+        case .completed: return isVideo ? "play.rectangle.fill" : "checkmark.circle.fill"
         case .failed: return "exclamationmark.triangle.fill"
         case .canceled: return "xmark.circle.fill"
         default: return fileIcon(for: item.fileName)
@@ -108,7 +133,7 @@ struct DownloadRowView: View {
     private func fileIcon(for name: String) -> String {
         let ext = (name as NSString).pathExtension.lowercased()
         switch ext {
-        case "mp4", "mov", "mkv", "avi", "webm": return "film"
+        case "mp4", "mov", "mkv", "avi", "webm", "m4v", "flv", "wmv": return "film"
         case "mp3", "wav", "aac", "flac", "m4a": return "music.note"
         case "jpg", "jpeg", "png", "gif", "heic", "webp": return "photo"
         case "pdf": return "doc.richtext"
@@ -126,8 +151,36 @@ struct DownloadRowView: View {
     }
 }
 
+/// A proportional multi-connection progress bar: one slice per segment, each
+/// filling as its byte range downloads. Gives the classic IDM "several bars
+/// filling at once" look.
+struct SegmentBar: View {
+    let segments: [DownloadSegment]
+    let total: Int64
+    let active: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            HStack(spacing: 1.5) {
+                ForEach(segments) { seg in
+                    let weight = seg.expectedLength.map { Double($0) / Double(total) } ?? (1.0 / Double(segments.count))
+                    let frac: Double = {
+                        guard let len = seg.expectedLength, len > 0 else { return seg.isFinished ? 1 : 0 }
+                        return min(1, Double(seg.downloaded) / Double(len))
+                    }()
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.accentColor.opacity(0.18))
+                        Capsule().fill(Color.accentColor)
+                            .frame(width: max(0, (geo.size.width * weight - 1.5) * frac))
+                    }
+                    .frame(width: max(2, geo.size.width * weight - 1.5))
+                }
+            }
+        }
+    }
+}
+
 extension UIApplication {
-    /// Finds the frontmost view controller for presenting share sheets.
     var topViewController: UIViewController? {
         let scene = connectedScenes.first { $0.activationState == .foregroundActive } as? UIWindowScene
         var top = scene?.windows.first { $0.isKeyWindow }?.rootViewController

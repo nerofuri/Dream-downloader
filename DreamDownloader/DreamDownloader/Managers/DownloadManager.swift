@@ -20,9 +20,14 @@ final class DownloadManager: NSObject, ObservableObject {
 
     private lazy var session: URLSession = {
         let config = URLSessionConfiguration.default
-        config.httpMaximumConnectionsPerHost = 16
+        // High per-host connection ceiling so many segments can run at once —
+        // this parallelism is what makes IDM-style downloads fast.
+        config.httpMaximumConnectionsPerHost = 32
         config.waitsForConnectivity = true
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.networkServiceType = .responsiveData
+        config.timeoutIntervalForRequest = 60
+        config.timeoutIntervalForResource = 60 * 60 * 24
         return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }()
 
@@ -176,7 +181,7 @@ final class DownloadManager: NSObject, ObservableObject {
         guard acceptsRanges, totalBytes > segmentThresholdBytes else {
             return [DownloadSegment(index: 0, start: 0, end: totalBytes > 0 ? totalBytes - 1 : -1)]
         }
-        let count = max(1, min(settings.connectionsPerFile, 16))
+        let count = max(1, min(settings.connectionsPerFile, 32))
         let chunk = totalBytes / Int64(count)
         var segments: [DownloadSegment] = []
         var start: Int64 = 0

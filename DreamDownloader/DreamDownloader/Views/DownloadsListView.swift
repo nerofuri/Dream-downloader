@@ -6,6 +6,7 @@ import UIKit
 struct DownloadsListView: View {
     @ObservedObject var manager = DownloadManager.shared
     @State private var showingAdd = false
+    @State private var playerURL: IdentifiedURL?
 
     var body: some View {
         NavigationView {
@@ -17,6 +18,9 @@ struct DownloadsListView: View {
                 }
             }
             .navigationTitle("Downloads")
+            .fullScreenCover(item: $playerURL) { item in
+                VideoPlayerView(url: item.url, title: item.url.lastPathComponent)
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Menu {
@@ -47,7 +51,8 @@ struct DownloadsListView: View {
     private var list: some View {
         List {
             ForEach(manager.downloads) { item in
-                DownloadRowView(item: item, manager: manager)
+                DownloadRowView(item: item, manager: manager,
+                                onPlay: { playerURL = IdentifiedURL(url: $0) })
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             manager.remove(item)
