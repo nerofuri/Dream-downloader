@@ -1,0 +1,33 @@
+import type { City } from "../types";
+
+// A spread of global logistics hubs with real-ish coordinates (lat/lng).
+export const CITIES: City[] = [
+  { city: "Shanghai", country: "China", code: "PVG", lat: 31.23, lng: 121.47 },
+  { city: "Hong Kong", country: "Hong Kong", code: "HKG", lat: 22.32, lng: 114.17 },
+  { city: "Singapore", country: "Singapore", code: "SIN", lat: 1.35, lng: 103.82 },
+  { city: "Tokyo", country: "Japan", code: "NRT", lat: 35.68, lng: 139.69 },
+  { city: "Seoul", country: "South Korea", code: "ICN", lat: 37.57, lng: 126.98 },
+  { city: "Mumbai", country: "India", code: "BOM", lat: 19.08, lng: 72.88 },
+  { city: "Dubai", country: "United Arab Emirates", code: "DXB", lat: 25.2, lng: 55.27 },
+  { city: "Istanbul", country: "Türkiye", code: "IST", lat: 41.01, lng: 28.98 },
+  { city: "Leipzig", country: "Germany", code: "LEJ", lat: 51.34, lng: 12.37 },
+  { city: "Frankfurt", country: "Germany", code: "FRA", lat: 50.11, lng: 8.68 },
+  { city: "London", country: "United Kingdom", code: "LHR", lat: 51.47, lng: -0.45 },
+  { city: "Paris", country: "France", code: "CDG", lat: 49.0, lng: 2.55 },
+  { city: "Madrid", country: "Spain", code: "MAD", lat: 40.47, lng: -3.56 },
+  { city: "Amsterdam", country: "Netherlands", code: "AMS", lat: 52.31, lng: 4.76 },
+  { city: "Cairo", country: "Egypt", code: "CAI", lat: 30.11, lng: 31.4 },
+  { city: "Johannesburg", country: "South Africa", code: "JNB", lat: -26.13, lng: 28.24 },
+  { city: "Nairobi", country: "Kenya", code: "NBO", lat: -1.32, lng: 36.93 },
+  { city: "New York", country: "United States", code: "JFK", lat: 40.64, lng: -73.78 },
+  { city: "Chicago", country: "United States", code: "ORD", lat: 41.98, lng: -87.9 },
+  { city: "Los Angeles", country: "United States", code: "LAX", lat: 33.94, lng: -118.41 },
+  { city: "Miami", country: "United States", code: "MIA", lat: 25.79, lng: -80.29 },
+  { city: "Toronto", country: "Canada", code: "YYZ", lat: 43.68, lng: -79.63 },
+  { city: "Mexico City", country: "Mexico", code: "MEX", lat: 19.44, lng: -99.07 },
+  { city: "São Paulo", country: "Brazil", code: "GRU", lat: -23.43, lng: -46.47 },
+  { city: "Buenos Aires", country: "Argentina", code: "EZE", lat: -34.82, lng: -58.54 },
+  { city: "Sydney", country: "Australia", code: "SYD", lat: -33.94, lng: 151.18 },
+  { city: "Auckland", country: "New Zealand", code: "AKL", lat: -37.01, lng: 174.79 },
+  { city: "Bangkok", country: "Thailand", code: "BKK", lat: 13.69, lng: 100.75 },
+];
