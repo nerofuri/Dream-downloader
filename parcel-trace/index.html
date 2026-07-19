@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ParcelTrace — Global Package Tracking</title>
+  <meta name="description" content="Track packages worldwide across FedEx, Amazon, AliExpress, eBay and more with ParcelTrace." />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#" data-nav="track">
+        <span class="brand-mark">◈</span>
+        <span class="brand-name">Parcel<strong>Trace</strong></span>
+      </a>
+      <nav class="nav">
+        <button class="nav-link is-active" data-nav="track">Track</button>
+        <button class="nav-link" data-nav="admin">Manage</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============ TRACK VIEW ============ -->
+  <main id="view-track" class="view">
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <h1 class="hero-title">Where's my package?</h1>
+        <p class="hero-sub">Track shipments worldwide across FedEx, Amazon, AliExpress, eBay, and more — all in one place.</p>
+        <form id="track-form" class="track-form" autocomplete="off">
+          <input id="track-input" class="track-input" type="text" placeholder="Enter your tracking number" aria-label="Tracking number" />
+          <button class="btn btn-primary" type="submit">Track</button>
+        </form>
+        <div class="hero-hint">
+          Don't have one? <button class="linklike" id="demo-fill" type="button">Use a demo tracking number</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap results-wrap">
+      <div id="track-result" class="track-result" hidden></div>
+      <div id="track-empty" class="carriers">
+        <p class="carriers-label">Supported carriers</p>
+        <div class="carrier-chips" id="carrier-chips"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ ADMIN / MANAGE VIEW ============ -->
+  <main id="view-admin" class="view" hidden>
+    <div class="wrap admin-wrap">
+      <div class="admin-head">
+        <h1>Manage packages</h1>
+        <p class="muted">Create test shipments and update their status. Everything is stored locally in your browser — no real carrier data is used.</p>
+      </div>
+
+      <div class="admin-grid">
+        <!-- Create -->
+        <section class="panel">
+          <h2 class="panel-title">Create a test package</h2>
+          <form id="create-form" class="form">
+            <label class="field">
+              <span>Carrier</span>
+              <select id="c-carrier"></select>
+            </label>
+            <label class="field">
+              <span>Origin</span>
+              <input id="c-origin" type="text" placeholder="e.g. Shenzhen, CN" />
+            </label>
+            <label class="field">
+              <span>Destination</span>
+              <input id="c-dest" type="text" placeholder="e.g. London, GB" />
+            </label>
+            <label class="field">
+              <span>Tracking number <em class="muted">(optional — auto-generated if blank)</em></span>
+              <input id="c-number" type="text" placeholder="Leave blank to generate" />
+            </label>
+            <button class="btn btn-primary" type="submit">Create package</button>
+          </form>
+        </section>
+
+        <!-- Update -->
+        <section class="panel">
+          <h2 class="panel-title">Update a package status</h2>
+          <form id="update-form" class="form">
+            <label class="field">
+              <span>Package</span>
+              <select id="u-package"></select>
+            </label>
+            <label class="field">
+              <span>New status</span>
+              <select id="u-status"></select>
+            </label>
+            <label class="field">
+              <span>Location</span>
+              <input id="u-location" type="text" placeholder="e.g. Frankfurt, DE" />
+            </label>
+            <label class="field">
+              <span>Note <em class="muted">(optional)</em></span>
+              <input id="u-note" type="text" placeholder="e.g. Departed sorting facility" />
+            </label>
+            <button class="btn btn-primary" type="submit">Add tracking update</button>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel packages-panel">
+        <div class="panel-title-row">
+          <h2 class="panel-title">All packages</h2>
+          <button class="btn btn-ghost" id="seed-btn" type="button">Load sample data</button>
+        </div>
+        <div id="package-list" class="package-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>ParcelTrace · demo tracking platform</span>
+      <span class="muted">Not affiliated with any real courier. For testing &amp; educational use.</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
